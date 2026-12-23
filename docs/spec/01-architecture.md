@@ -39,7 +39,7 @@ Presentation/  SwiftUI ビュー
 | `ImageLoader.swift` | 非同期画像デコード、優先度（display/prefetch/thumbnail）、巨大画像（>100MP）のダウンサンプリング |
 | `CacheManager.swift` | フルサイズ画像 LRU キャッシュ（メモリ容量ベース、デフォルト 512MB） |
 | `ThumbnailCacheManager.swift` | サムネイル LRU キャッシュ（メモリ 256MB + DiskCacheStore 連携） |
-| `MetadataExtractor.swift` | actor。EXIF / PNG tEXt / XMP からプロンプト・ネガティブプロンプトを抽出 |
+| `MetadataExtractor.swift` | actor。EXIF / PNG tEXt / XMP からプロンプト・ネガティブプロンプトを抽出（I/O は `BlockingIO.read`） |
 | `GenerationMetadataParser.swift` | SwarmUI / ComfyUI / A1111 形式を判別し、prompt と生成パラメータへ変換する純粋関数 |
 | `VolumeUnmountMonitor.swift` | `NSWorkspace` の unmount 通知を window 単位で購読する（`BrowserWindowSession` が所有し、`stop()` で解除） |
 | `SlideshowTimer.swift` | `@MainActor`。1〜60 秒のクランプ付きタイマー、pause/resume/reset |
@@ -140,7 +140,8 @@ AIview はアーカイブ閲覧ツールで、**閲覧セッション中にフ�
 
 ### 並行性プリミティブ
 
-- `FolderScanner`, `MetadataExtractor`, `DiskCacheStore`, `FavoritesStore` は **actor**
+- `FolderScanner`, `MetadataExtractor`, `FavoritesStore` は **actor**。ただし file I/O は actor 内で同期実行せず `BlockingIO` へ出す（下記「応答しないボリュームからの隔離」）
+- `DiskCacheStore` は **`Sendable` final class**。可変 state は metrics だけで lock 保護、I/O は `BlockingIO`
 - `ImageLoader` は **`Sendable` final class** で、typed lock配下のTask registryがrequest/entry/consumer identityを所有する
 - `CacheManager`, `ThumbnailCacheManager` は **`Sendable` final class** でlock保護
 - `SlideshowController` / `SlideshowTimer` は **`@MainActor`**。controllerがstate/settings/timerを所有し、timerはsleep中はownerを保持たずdeinit/stop時にcancelする
@@ -164,11 +165,38 @@ SwiftUI描画・全件filter/firstIndex・兄弟/サブディレクトリ列挙�
 - `FolderScanner`は列挙結果（`/var`→`/private/var`に解決され得る）を指定folderのprefixへ付け直し、scan由来URLとfavorites keyのprefixを揃える
 - 兄弟/サブディレクトリ列挙とfavorite存在確認は`nonisolated async`関数でmain actor外に出し、await後にsession一致を検証してからcommitする
 
+### 応答しないボリュームからの隔離（`BlockingIO`）
+
+main thread を避けるだけでは足りない。切断・不安定な NAS では `stat` / `open` / `read` / ImageIO decode が数十秒から無期限に戻らず、これを Swift concurrency の cooperative thread pool や actor 上で同期実行すると次の連鎖が起きる（v0.11.2 の実測）:
+
+- pool thread（CPU コア数ぶん）が先読み decode などで塞がり、ローカルフォルダを含む全 Task が進まない
+- actor（`FavoritesStore` / `DiskCacheStore` / `MetadataExtractor`）が I/O 中のまま占有され、同じ actor へ await する操作が戻らない。例: NAS への書き込み中に別フォルダを開くと `loadSnapshot` で止まり「何も起きない」
+- 終了時も止まった I/O を待つため、プロセスが残って再起動できない（これはカーネル側の待ちで、アプリ側では解消できない）
+
+そのため、file system に触れる同期処理は `Sources/Data/BlockingIO.swift` 経由で専用 concurrent `DispatchQueue` に出す。GCD は syscall で止まった worker の代わりを起こすため、止まった NAS I/O が他の I/O を待たせない。
+
+| API | 用途 | cancel | timeout |
+|-----|------|--------|---------|
+| `BlockingIO.read` | 副作用のない読み取り（decode、mtime、存在確認、favorites 読込、metadata） | 完了を待たずに `CancellationError` で戻る（止まった thread は OS が諦めるまで残り、結果は捨てる） | 任意。表示に直結する読み取りは `interactiveTimeout`（20 秒）で `BlockingIO.TimedOut` |
+| `BlockingIO.write` | 書き込み・削除（thumbnail 保存、favorites 保存、ゴミ箱移動） | 中断しない（成否不明のまま state を進めない） | なし |
+
+timeout を付けているのは、フォルダを開くときの存在確認（`FolderScanner` / `openPath`）、サブディレクトリ列挙、表示・先読み画像の decode、favorites の読込。`BlockingIO.TimedOut` は `AppError.unavailable` に分類し、接続確認と再読み込みを案内する。
+
+actor が I/O を await する間は再入可能になるため、`FavoritesStore` は次の規則で整合性を保つ:
+
+- 読込は `loadGeneration` を確認し、古い読込結果を memory に commit しない
+- read-modify-write（お気に入り編集・前回位置の記録）は actor 内の write lane で直列化する
+- 書き込みは常に disk の内容を読み直して基準にし、memory snapshot を書き戻さない（保存中に同じフォルダを開き直すと memory が disk より古くなり得る）
+- `favorites.json` が存在しない場合だけを「お気に入りなし」とみなす。読めない・解釈できない場合、編集は error で失敗させ、既存の内容を上書きしない
+- 読込が cancel / timeout / 失敗したフォルダは「読み込み済み」にせず、前回位置の記録も行わない
+
+既知の限界: `FolderScanner` のディレクトリ列挙本体（`DirectoryEnumerator.nextObject()`）は streaming のため Task 上で同期実行している。開始時の存在確認は timeout 付きで pool 外に出しているので、NAS が最初から応答しない場合はそこで失敗する。列挙の途中で止まった場合は 1 scan につき pool thread を 1 本占有する。
+
 recent folderはplainな字句正規化path（`URL.standardized.path`）として履歴順・重複除去・最大10件で保存する。旧`recentFolderURLs`とbookmark dictionaryのpath keyは初回アクセス時に一度だけ正規化し、旧bookmark Dataを解決せず削除する。移行前valueはrollback用backup keyへ1 releaseだけ保持し、「履歴をクリア」ではbackupを含めて消去する。存在しないpathは外付けdiskやnetwork mountの再接続を考慮して自動削除せず、開いた時点で通常のnot-found errorを表示する。
 
 情報パネルのmetadata Taskは`BrowserSessionController`のgeneration slotが所有する。panel表示中のselection commitで旧Taskをcancelして再起動し、`BrowserSessionID + selection.loadID + normalized URL`がすべて現行の場合だけmetadata（AI promptを含む）をcommitする。panel close、privacy ON、folder/scene終了でもcancelする。読み込み中は`isLoadingMetadata`、失敗時は同じ現行性検証を通った場合だけ`metadataFailure`（分類済み`AppError`）を立て、panel内に表示する。ボリュームunmount時は`BrowserWindowSession`が操作Taskを、`BrowserSessionController.handleVolumeUnmount`がscan / load / prefetch / metadata / warming Taskとメモリキャッシュを一括で終了・破棄する（`02-features.md`の「ボリューム切断の検知」）。
 
-last-viewed記録Taskもgeneration slotが所有する。debounce後にsession・selection loadID・folder・privacyを再確認し、`FavoritesStore`はdisk write直前にTask cancellationを再確認する。privacy modeはscene-localな一時状態であり`SettingsStore`へ永続化しない。SettingsStoreの「前回位置を確認する」設定は復元ダイアログ表示だけを制御し、privacy modeとは別である。
+last-viewed記録Taskもgeneration slotが所有する。debounce後にsession・selection loadID・folder・privacyを再確認し、`FavoritesStore`はwrite laneを取得した後（disk write直前）にTask cancellationを再確認する。privacy modeはscene-localな一時状態であり`SettingsStore`へ永続化しない。SettingsStoreの「前回位置を確認する」設定は復元ダイアログ表示だけを制御し、privacy modeとは別である。
 
 ### Folder scan session
 

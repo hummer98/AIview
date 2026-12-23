@@ -20,6 +20,7 @@
 		A1000007 /* ImageLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000007 /* ImageLoader.swift */; };
 		A1000008 /* CacheManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000008 /* CacheManager.swift */; };
 		A1000009 /* DiskCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000009 /* DiskCacheStore.swift */; };
+		A10000F7 /* BlockingIO.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000F7 /* BlockingIO.swift */; };
 		A10000E1 /* GenerationMetadataParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000E1 /* GenerationMetadataParser.swift */; };
 		A10000E2 /* VolumeUnmountMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000E2 /* VolumeUnmountMonitor.swift */; };
 		A1000010 /* MetadataExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000010 /* MetadataExtractor.swift */; };
@@ -64,6 +65,7 @@
 		A1000048 /* MetricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000048 /* MetricsTests.swift */; };
 		A1000050 /* ThumbnailWarmerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000050 /* ThumbnailWarmerTests.swift */; };
 		A1000054 /* DiskCacheStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000054 /* DiskCacheStoreTests.swift */; };
+		A10000F8 /* BlockingIOTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000F8 /* BlockingIOTests.swift */; };
 		A1000055 /* SettingsStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000055 /* SettingsStoreTests.swift */; };
 		A1000057 /* ThumbnailCarouselTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000057 /* ThumbnailCarouselTests.swift */; };
 		A10000E3 /* GenerationMetadataParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000E3 /* GenerationMetadataParserTests.swift */; };
@@ -129,6 +131,7 @@
 		A2000007 /* ImageLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageLoader.swift; sourceTree = "<group>"; };
 		A2000008 /* CacheManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CacheManager.swift; sourceTree = "<group>"; };
 		A2000009 /* DiskCacheStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiskCacheStore.swift; sourceTree = "<group>"; };
+		A20000F7 /* BlockingIO.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlockingIO.swift; sourceTree = "<group>"; };
 		A20000E1 /* GenerationMetadataParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenerationMetadataParser.swift; sourceTree = "<group>"; };
 		A20000E2 /* VolumeUnmountMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VolumeUnmountMonitor.swift; sourceTree = "<group>"; };
 		A2000010 /* MetadataExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetadataExtractor.swift; sourceTree = "<group>"; };
@@ -175,6 +178,7 @@
 		A2000048 /* MetricsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetricsTests.swift; sourceTree = "<group>"; };
 		A2000050 /* ThumbnailWarmerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbnailWarmerTests.swift; sourceTree = "<group>"; };
 		A2000054 /* DiskCacheStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiskCacheStoreTests.swift; sourceTree = "<group>"; };
+		A20000F8 /* BlockingIOTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlockingIOTests.swift; sourceTree = "<group>"; };
 		A2000055 /* SettingsStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStoreTests.swift; sourceTree = "<group>"; };
 		A2000057 /* ThumbnailCarouselTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbnailCarouselTests.swift; sourceTree = "<group>"; };
 		A20000E3 /* GenerationMetadataParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenerationMetadataParserTests.swift; sourceTree = "<group>"; };
@@ -295,6 +299,7 @@
 			children = (
 				A2000004 /* FileSystemAccess.swift */,
 				A2000005 /* RecentFoldersStore.swift */,
+				A20000F7 /* BlockingIO.swift */,
 				A2000009 /* DiskCacheStore.swift */,
 				A2000028 /* SettingsStore.swift */,
 				A200003A /* TelemetryService.swift */,
@@ -382,6 +387,7 @@
 				A2000044 /* ReloadIntegrationTests.swift */,
 				A2000048 /* MetricsTests.swift */,
 				A2000054 /* DiskCacheStoreTests.swift */,
+				A20000F8 /* BlockingIOTests.swift */,
 				A2000055 /* SettingsStoreTests.swift */,
 				A2000057 /* ThumbnailCarouselTests.swift */,
 				A20000E0 /* ScrollWheelPanTests.swift */,
@@ -557,6 +563,7 @@
 				A1000076 /* BrowserSessionPrimitives.swift in Sources */,
 				A100006D /* FavoriteSnapshot.swift in Sources */,
 				A1000009 /* DiskCacheStore.swift in Sources */,
+				A10000F7 /* BlockingIO.swift in Sources */,
 				A1000010 /* MetadataExtractor.swift in Sources */,
 				A10000E2 /* VolumeUnmountMonitor.swift in Sources */,
 				A10000E1 /* GenerationMetadataParser.swift in Sources */,
@@ -619,6 +626,7 @@
 				A1000044 /* ReloadIntegrationTests.swift in Sources */,
 				A1000048 /* MetricsTests.swift in Sources */,
 				A1000054 /* DiskCacheStoreTests.swift in Sources */,
+				A10000F8 /* BlockingIOTests.swift in Sources */,
 				A1000055 /* SettingsStoreTests.swift in Sources */,
 				A1000057 /* ThumbnailCarouselTests.swift in Sources */,
 				A10000E0 /* ScrollWheelPanTests.swift in Sources */,
@@ -800,7 +808,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.11.2;
+				MARKETING_VERSION = 0.11.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ridgeroot.AIview;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -824,7 +832,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.11.2;
+				MARKETING_VERSION = 0.11.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ridgeroot.AIview;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -842,7 +850,7 @@
 					"$(BUILT_PRODUCTS_DIR)/AIview.app/Contents/MacOS",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.11.2;
+				MARKETING_VERSION = 0.11.3;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"$(BUILT_PRODUCTS_DIR)/AIview.app/Contents/MacOS/AIview.debug.dylib",
@@ -861,7 +869,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.11.2;
+				MARKETING_VERSION = 0.11.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ridgeroot.AIviewTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -878,7 +886,7 @@
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.11.2;
+				MARKETING_VERSION = 0.11.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ridgeroot.AIviewUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -895,7 +903,7 @@
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.11.2;
+				MARKETING_VERSION = 0.11.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ridgeroot.AIviewUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;

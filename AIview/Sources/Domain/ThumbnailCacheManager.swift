@@ -65,8 +65,7 @@ final class ThumbnailCacheManager: Sendable {
 
     /// サムネイルをディスクキャッシュから取得
     func getDiskCachedThumbnail(for url: URL, size: CGSize) async -> NSImage? {
-        if let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
-           let modDate = attributes[.modificationDate] as? Date {
+        if let modDate = await Self.modificationDate(of: url) {
             if let thumbnailData = await diskCacheStore.getThumbnail(
                 originalURL: url,
                 modificationDate: modDate
@@ -83,6 +82,23 @@ final class ThumbnailCacheManager: Sendable {
         return nil
     }
 
+    /// 元画像の mtime を cooperative pool の外で取得する。応答しない NAS では cancel で即座に戻る。
+    /// 取得できない（cancel・切断・削除）場合は nil を返し、呼び出し側は cache miss として扱う。
+    private static func modificationDate(of url: URL) async -> Date? {
+        do {
+            return try await BlockingIO.read {
+                try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
+            }
+        } catch is CancellationError {
+            return nil
+        } catch {
+            Logger.cacheManager.debug(
+                "Failed to read source mtime: \(error.localizedDescription, privacy: .private)"
+            )
+            return nil
+        }
+    }
+
     private func recordDiskHit() {
         state.withLock { $0.diskHits &+= 1 }
     }
@@ -97,8 +113,7 @@ final class ThumbnailCacheManager: Sendable {
         if let tiffData = image.tiffRepresentation,
            let bitmapRep = NSBitmapImageRep(data: tiffData),
            let jpegData = bitmapRep.representation(using: .jpeg, properties: [.compressionFactor: 0.8]) {
-            if let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
-               let modDate = attributes[.modificationDate] as? Date {
+            if let modDate = await Self.modificationDate(of: url) {
                 do {
                     try await diskCacheStore.storeThumbnail(
                         jpegData,
@@ -158,8 +173,7 @@ final class ThumbnailCacheManager: Sendable {
 
             // Skip 2: disk 上に valid な `.aiview/<name>.jpg` がある
             //（mtime 取得失敗時は valid 判定不可なので生成パスに進む）
-            if let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
-               let modDate = attributes[.modificationDate] as? Date,
+            if let modDate = await Self.modificationDate(of: url),
                await diskCacheStore.hasValidThumbnail(originalURL: url, modificationDate: modDate) {
                 continue
             }

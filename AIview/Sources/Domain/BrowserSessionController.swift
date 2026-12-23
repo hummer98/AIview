@@ -414,8 +414,19 @@ final class BrowserSessionController {
     /// - 存在しない場合は errorMessage を設定する。
     /// アプリは非サンドボックスのため、security-scoped bookmark なしで任意パスにアクセスできる。
     func openPath(_ url: URL) async {
-        // 存在確認は main actor 外で行う（切断中の NAS では stat が長時間戻らない）。
-        let kind = await Self.pathKind(of: url)
+        // 存在確認は main actor・cooperative pool の外で行い、応答しない NAS では打ち切る。
+        let kind: PathKind
+        do {
+            kind = try await BlockingIO.read(timeout: BlockingIO.interactiveTimeout) {
+                Self.pathKind(of: url)
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            present(error, operation: .openPath)
+            return
+        }
         guard !Task.isCancelled else { return }
         switch kind {
         case .missing:
@@ -428,13 +439,13 @@ final class BrowserSessionController {
         }
     }
 
-    private enum PathKind {
+    private enum PathKind: Sendable {
         case missing
         case directory
         case file
     }
 
-    private nonisolated static func pathKind(of url: URL) async -> PathKind {
+    private nonisolated static func pathKind(of url: URL) -> PathKind {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
             return .missing

@@ -32,9 +32,9 @@ enum FavoriteURLKey {
 /// ViewModel から永続化を差し替え可能にする actor 境界。
 /// UI はこの repository の内部 state を表示 source にせず、返された snapshot だけを保持する。
 protocol FavoritesStoring: Actor {
-    func loadSnapshot(for folderURL: URL) -> FavoriteFolderSnapshot
-    func loadSnapshot(for folderURLs: [URL]) -> [URL: Int]
-    func setFavorite(for url: URL, level: Int) throws
-    func removeFavorite(for url: URL) throws
-    func setLastViewedImage(_ filename: String, for folderURL: URL)
+    func loadSnapshot(for folderURL: URL) async -> FavoriteFolderSnapshot
+    func loadSnapshot(for folderURLs: [URL]) async -> [URL: Int]
+    func setFavorite(for url: URL, level: Int) async throws
+    func removeFavorite(for url: URL) async throws
+    func setLastViewedImage(_ filename: String, for folderURL: URL) async
 }

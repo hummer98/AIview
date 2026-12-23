@@ -388,7 +388,15 @@ actor MetadataExtractor: MetadataExtracting {
     /// 画像からメタデータを抽出
     /// - Parameter url: 画像ファイルのURL
     /// - Returns: ImageMetadata
+    /// - Note: file I/O は `BlockingIO` で cooperative pool と actor の外に出す。応答しない NAS で
+    ///   actor を占有せず、情報パネルを閉じる・画像を送る（cancel）と即座に呼び出し側を解放する。
     func extractMetadata(from url: URL) async throws -> ImageMetadata {
+        try await BlockingIO.read {
+            try self.extractMetadataSynchronously(from: url)
+        }
+    }
+
+    private nonisolated func extractMetadataSynchronously(from url: URL) throws -> ImageMetadata {
         let fileManager = FileManager.default
 
         // ファイルの存在確認
@@ -470,7 +478,7 @@ actor MetadataExtractor: MetadataExtracting {
     // MARK: - Private Methods
 
     /// 画像サイズを取得
-    private func getImageSize(from url: URL) throws -> CGSize {
+    private nonisolated func getImageSize(from url: URL) throws -> CGSize {
         guard let imageSource = CGImageSourceCreateWithURL(url as CFURL, nil) else {
             throw MetadataError.invalidImage(url)
         }
@@ -485,7 +493,7 @@ actor MetadataExtractor: MetadataExtracting {
     }
 
     /// プロンプト情報を抽出
-    private func extractPromptInfo(from url: URL) -> (generation: GenerationMetadata, additionalInfo: [String: String]) {
+    private nonisolated func extractPromptInfo(from url: URL) -> (generation: GenerationMetadata, additionalInfo: [String: String]) {
         // EXIF/XMP/PNG properties は、ImageIO が認識できる metadata を最優先する。
         if let parameters = extractParametersUsingImageIO(from: url) {
             return (GenerationMetadataParser.parse(parameters: parameters, comfyPrompt: nil), [:])
@@ -521,7 +529,7 @@ actor MetadataExtractor: MetadataExtracting {
 
     /// ImageIO が正規化した properties / XMP tag を検索する。
     /// 戻り値は PNG fallback と同じ 1 MiB 上限を適用する。
-    private func extractParametersUsingImageIO(from url: URL) -> String? {
+    private nonisolated func extractParametersUsingImageIO(from url: URL) -> String? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
             return nil
         }
@@ -593,7 +601,7 @@ actor MetadataExtractor: MetadataExtracting {
     }
 
     /// EXIF情報を抽出
-    private func extractEXIFInfo(from url: URL) -> [String: String]? {
+    private nonisolated func extractEXIFInfo(from url: URL) -> [String: String]? {
         guard let imageSource = CGImageSourceCreateWithURL(url as CFURL, nil) else {
             return nil
         }

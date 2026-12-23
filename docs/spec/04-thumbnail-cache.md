@@ -85,6 +85,6 @@ cacheは`<folder>/.aiview/<original filename>.jpg`へ直接置き、その下に
 
 ## 関連実装
 
-- `Sources/Data/DiskCacheStore.swift` — actor、本ドキュメントの仕様を実装
+- `Sources/Data/DiskCacheStore.swift` — `Sendable` final class（I/O は `BlockingIO`、metrics だけ lock 保護）、本ドキュメントの仕様を実装
 - `Sources/Domain/ThumbnailCacheManager.swift` — メモリ層 + DiskCacheStore 連携
 - `Sources/Domain/BrowserSessionController.swift` — sceneごとのcache clear/reload/warmerの世代を調停（UI facadeはI/Oを所有しない）

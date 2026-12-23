@@ -162,6 +162,11 @@ enum AppError: Error, Equatable, Sendable {
             return .permission(operation)
         }
 
+        // 応答しない NAS で読み取りを打ち切った。接続確認と再読み込みを案内する。
+        if error is BlockingIO.TimedOut {
+            return .unavailable(operation)
+        }
+
         if let imageError = error as? ImageLoaderError {
             switch imageError {
             case .cancelled:

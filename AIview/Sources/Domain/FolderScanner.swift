@@ -62,7 +62,7 @@ actor FolderScanner: FolderScanning {
         return AsyncThrowingStream { continuation in
             let enumerationTask = Task(priority: .utility) {
                 do {
-                    try Self.validateFolder(folderURL)
+                    try await Self.validateFolderWithTimeout(folderURL)
                     Logger.folderScanner.debug("Starting scan: \(folderURL.path, privacy: .private)")
 
                     let urls = try await Self.enumerateImages(
@@ -91,15 +91,16 @@ actor FolderScanner: FolderScanning {
     /// 親フォルダと1階層下のサブディレクトリを一括取得する。
     /// 呼び出し元Taskのcancellationだけに従い、別scanと状態を共有しない。
     func scanWithSubdirectories(folderURL: URL) async throws -> SubdirectoryScanResult {
-        try Self.validateFolder(folderURL)
+        try await Self.validateFolderWithTimeout(folderURL)
         try Task.checkCancellation()
 
-        let fileManager = FileManager.default
-        let contents = (try? fileManager.contentsOfDirectory(
-            at: folderURL,
-            includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles]
-        )) ?? []
+        let contents = try await BlockingIO.read(timeout: BlockingIO.interactiveTimeout) {
+            try FileManager.default.contentsOfDirectory(
+                at: folderURL,
+                includingPropertiesForKeys: [.isDirectoryKey],
+                options: [.skipsHiddenFiles]
+            )
+        }
 
         var subdirectories: [URL] = []
         for itemURL in contents {
@@ -122,6 +123,15 @@ actor FolderScanner: FolderScanning {
             "Subdirectory scan complete: found \(urls.count, privacy: .public) images in \(subdirectories.count + 1, privacy: .public) folders"
         )
         return SubdirectoryScanResult(imageURLs: urls, subdirectoryURLs: subdirectories)
+    }
+
+    /// フォルダを開いて最初に file system へ触れる地点。応答しない NAS ではここで止まるため、
+    /// pool 外で実行し、上限時間を過ぎたら `BlockingIO.TimedOut` として失敗させる
+    /// （「フォルダを開いても何も起きない」状態を残さない）。
+    private nonisolated static func validateFolderWithTimeout(_ folderURL: URL) async throws {
+        try await BlockingIO.read(timeout: BlockingIO.interactiveTimeout) {
+            try validateFolder(folderURL)
+        }
     }
 
     private nonisolated static func validateFolder(_ folderURL: URL) throws {

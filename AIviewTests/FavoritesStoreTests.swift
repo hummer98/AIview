@@ -57,6 +57,82 @@ final class FavoritesStoreTests: XCTestCase {
 
     // MARK: - setFavorite Tests
 
+    /// 読み込んでいない（読み込みが打ち切られた）フォルダへの連続編集で、既存の favorites.json を失わない。
+    /// 以前は 1 回目の編集で memory に 1 件だけ載ったフォルダを「読み込み済み」とみなし、
+    /// 2 回目の編集でその 1 件だけを disk へ書き戻して既存のお気に入りを消していた。
+    func testSetFavorite_InFolderNotLoaded_PreservesExistingFavoritesAcrossEdits() async throws {
+        let otherFolder = testFolderURL.appendingPathComponent("other", isDirectory: true)
+        let targetFolder = testFolderURL.appendingPathComponent("target", isDirectory: true)
+        let aiview = targetFolder.appendingPathComponent(".aiview", isDirectory: true)
+        try FileManager.default.createDirectory(at: otherFolder, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: aiview, withIntermediateDirectories: true)
+        let existing = FavoritesFile(favorites: ["a.png": 3, "b.png": 2], lastViewedImage: "a.png")
+        try JSONEncoder().encode(existing).write(
+            to: aiview.appendingPathComponent("favorites.json", isDirectory: false)
+        )
+
+        await sut.loadFavorites(for: otherFolder)
+        try await sut.setFavorite(for: targetFolder.appendingPathComponent("c.png", isDirectory: false), level: 5)
+        try await sut.setFavorite(for: targetFolder.appendingPathComponent("d.png", isDirectory: false), level: 1)
+
+        let saved = try FavoritesStore.loadFile(
+            at: aiview.appendingPathComponent("favorites.json", isDirectory: false)
+        )
+        XCTAssertEqual(saved.favorites, ["a.png": 3, "b.png": 2, "c.png": 5, "d.png": 1])
+        XCTAssertEqual(saved.lastViewedImage, "a.png")
+    }
+
+    /// memory の snapshot が disk より古くても（保存中に同じフォルダを開き直した場合など）、
+    /// 次の編集で disk 上のお気に入りを消さない。
+    func testSetFavorite_WhenMemoryIsStale_PreservesFavoritesOnDisk() async throws {
+        await sut.loadFavorites(for: testFolderURL)
+        let favoritesURL = try writeFavoritesFile(FavoritesFile(favorites: ["saved.png": 4]))
+
+        try await sut.setFavorite(for: testFolderURL.appendingPathComponent("new.png", isDirectory: false), level: 2)
+
+        let saved = try JSONDecoder().decode(FavoritesFile.self, from: Data(contentsOf: favoritesURL))
+        XCTAssertEqual(saved.favorites, ["saved.png": 4, "new.png": 2])
+    }
+
+    /// 前回位置の記録も、古い memory snapshot で disk 上のお気に入りを消さない。
+    func testSetLastViewedImage_WhenMemoryIsStale_PreservesFavoritesOnDisk() async throws {
+        await sut.loadFavorites(for: testFolderURL)
+        let favoritesURL = try writeFavoritesFile(FavoritesFile(favorites: ["saved.png": 4]))
+
+        await sut.setLastViewedImage("viewed.png", for: testFolderURL)
+
+        let saved = try JSONDecoder().decode(FavoritesFile.self, from: Data(contentsOf: favoritesURL))
+        XCTAssertEqual(saved.favorites, ["saved.png": 4])
+        XCTAssertEqual(saved.lastViewedImage, "viewed.png")
+    }
+
+    /// favorites.json を読めない場合は「お気に入りなし」とみなさず、編集を失敗させて既存の内容を残す。
+    func testEdits_WhenFavoritesFileIsUnreadable_DoNotOverwriteExistingFile() async throws {
+        let favoritesURL = try writeFavoritesFile(FavoritesFile(favorites: ["saved.png": 4]))
+        let original = try Data(contentsOf: favoritesURL)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: favoritesURL.path)
+
+        await sut.loadFavorites(for: testFolderURL)
+        await sut.setLastViewedImage("viewed.png", for: testFolderURL)
+        do {
+            try await sut.setFavorite(for: testFolderURL.appendingPathComponent("new.png", isDirectory: false), level: 2)
+            XCTFail("読めない favorites.json への編集は失敗すること")
+        } catch {
+            XCTAssertFalse(error is CancellationError)
+        }
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: favoritesURL.path)
+        XCTAssertEqual(try Data(contentsOf: favoritesURL), original)
+    }
+
+    private func writeFavoritesFile(_ file: FavoritesFile) throws -> URL {
+        let aiview = testFolderURL.appendingPathComponent(".aiview", isDirectory: true)
+        try FileManager.default.createDirectory(at: aiview, withIntermediateDirectories: true)
+        let favoritesURL = aiview.appendingPathComponent("favorites.json", isDirectory: false)
+        try JSONEncoder().encode(file).write(to: favoritesURL)
+        return favoritesURL
+    }
+
     /// Requirements: 1.4, 2.1 - お気に入りレベル設定と保存
     func testSetFavorite_SetsLevelAndSavesToDisk() async throws {
         // Given

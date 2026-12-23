@@ -490,8 +490,16 @@ final class ImageLoader: Sendable {
         FileManager.default.fileExists(atPath: url.path) ? .decodeFailed(url) : .fileNotFound(url)
     }
 
-    /// 画像をデコード
+    /// 画像をデコード。
+    /// file I/O と decode は `BlockingIO` で cooperative pool の外に出す。応答しない NAS で
+    /// pool thread を塞がず、cancel（画像送り）や timeout で呼び出し側を即座に解放する。
     static func decodeImage(at url: URL, targetSize: CGSize?) async throws -> NSImage {
+        try await BlockingIO.read(timeout: BlockingIO.interactiveTimeout) {
+            try decodeImageSynchronously(at: url, targetSize: targetSize)
+        }
+    }
+
+    private static func decodeImageSynchronously(at url: URL, targetSize: CGSize?) throws -> NSImage {
         // ファイルの存在確認
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw ImageLoaderError.fileNotFound(url)

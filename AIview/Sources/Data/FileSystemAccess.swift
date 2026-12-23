@@ -43,7 +43,15 @@ final class FileSystemAccess: FileSystemAccessProtocol, Sendable {
     /// ファイルをゴミ箱に移動する（ゴミ箱がない場合は直接削除）
     /// - Parameter url: 削除するファイルのURL
     /// - Throws: FileSystemError
+    /// - Note: 削除は成否を確定させる必要があるため `BlockingIO.write` で完了まで待つ。
+    ///   cooperative pool は塞がないので、応答しない NAS でも他の window / Task は進む。
     func moveToTrash(_ url: URL) async throws {
+        try await BlockingIO.write {
+            try Self.moveToTrashSynchronously(url)
+        }
+    }
+
+    private static func moveToTrashSynchronously(_ url: URL) throws {
         let fileManager = FileManager.default
         Logger.fileSystem.debug("Moving to trash: \(url.path, privacy: .private)")
 
